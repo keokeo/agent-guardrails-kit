@@ -1,0 +1,2164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Visual Diff Review — Offline Interactive Demo</title>
+<style>
+  :root {
+    --bg: #FAF9F5;
+    --surface: #FFFFFF;
+    --subtle: #F3F1EA;
+    --ink: #18181B;
+    --ink-strong: #141413;
+    --muted: #52525B;
+    --muted-light: #71717A;
+    --border: #E5E2DC;
+    --ok: #15803D;
+    --ok-bg: #ECFDF3;
+    --ok-bd: #BBF7D0;
+    --warn: #B45309;
+    --warn-bg: #FFFBEB;
+    --warn-bd: #FDE68A;
+    --fail: #C2410C;
+    --crimson: #DC2626;
+    --fail-bg: #FEF2F2;
+    --fail-bd: #FECACA;
+    --magenta: #E11D48;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "PingFang SC", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Top Compact Toolbar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(250, 249, 245, 0.96);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .brand-mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: var(--ink-strong);
+    color: #FAF9F5;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .brand-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink-strong);
+    letter-spacing: -0.015em;
+    white-space: nowrap;
+  }
+
+  .brand-tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--subtle);
+    border: 1px solid var(--border);
+    padding: 1px 6px;
+    border-radius: 5px;
+    white-space: nowrap;
+  }
+
+  .toolbar-groups {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .seg {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    background: var(--subtle);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 2px;
+    max-width: 100%;
+  }
+
+  .seg button {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: var(--sans);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.12s, color 0.12s;
+  }
+
+  .seg button:hover {
+    color: var(--ink);
+    background: rgba(24, 24, 27, 0.05);
+  }
+
+  .seg button.active {
+    background: var(--ink-strong);
+    color: #FAF9F5;
+  }
+
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    padding: 6px 11px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: var(--sans);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.12s, border-color 0.12s;
+    white-space: nowrap;
+  }
+
+  .btn:hover { background: var(--subtle); border-color: #D4CFC5; }
+  .btn.primary { background: var(--ink-strong); color: #FAF9F5; border-color: var(--ink-strong); }
+  .btn.primary:hover { background: #2B2B2E; }
+  .btn.active-soft { background: var(--ink-strong); color: #FAF9F5; border-color: var(--ink-strong); }
+  .btn.sm { padding: 4px 8px; font-size: 11px; }
+
+  /* Telemetry Health Strip */
+  .health-strip {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .health-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--ink);
+    max-width: 100%;
+    white-space: nowrap;
+  }
+
+  .chip.ok { background: var(--ok-bg); border-color: var(--ok-bd); color: var(--ok); }
+  .chip.warn { background: var(--warn-bg); border-color: var(--warn-bd); color: var(--warn); }
+  .chip.fail { background: var(--fail-bg); border-color: var(--fail-bd); color: var(--crimson); }
+  .chip.diff { background: #FFF1F2; border-color: #FECDD3; color: #BE123C; }
+
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: currentColor;
+    flex-shrink: 0;
+  }
+
+  .shortcut-hint {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted-light);
+    white-space: nowrap;
+  }
+
+  /* Main Workspace */
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 368px;
+    gap: 16px;
+    padding: 16px 18px 28px;
+    max-width: 1680px;
+    margin: 0 auto;
+    align-items: start;
+  }
+
+  /* Primary Visual Stage */
+  .stage-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    min-width: 0;
+  }
+
+  .stage-head {
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .stage-modes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .stage-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .stage-body {
+    padding: 14px;
+    background: #F5F3EC;
+    min-width: 0;
+  }
+
+  .stage-tip {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 0 0 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  /* Mode 1: Side-by-Side */
+  .sbs-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+
+  .sbs-grid.mobile-view {
+    max-width: 780px;
+    margin: 0 auto;
+  }
+
+  .frame {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    min-width: 0;
+  }
+
+  .frame.mobile-single {
+    max-width: 390px;
+    margin: 0 auto;
+  }
+
+  .frame-bar {
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .frame-bar .sub {
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .frame-bar.is-after {
+    border-bottom-color: #E5E2DC;
+  }
+
+  .canvas-layer {
+    position: relative;
+    line-height: 0;
+    cursor: crosshair;
+    background: #FFFFFF;
+    user-select: none;
+  }
+
+  .canvas-layer img {
+    display: block;
+    width: 100%;
+    height: auto;
+    pointer-events: none;
+  }
+
+  /* Mode 2: Slider Wipe */
+  .slider-shell {
+    margin: 0 auto;
+  }
+
+  .slider-shell.mobile-single {
+    max-width: 390px;
+  }
+
+  .slider-viewport {
+    position: relative;
+    line-height: 0;
+    overflow: hidden;
+    background: #FFFFFF;
+    cursor: crosshair;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .slider-viewport img {
+    display: block;
+    width: 100%;
+    height: auto;
+    pointer-events: none;
+  }
+
+  .slider-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .slider-overlay img {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  .slider-pill {
+    position: absolute;
+    top: 10px;
+    z-index: 12;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 7px;
+    border-radius: 5px;
+    background: rgba(20, 20, 19, 0.82);
+    color: #FAF9F5;
+    pointer-events: none;
+    letter-spacing: 0.03em;
+  }
+
+  .slider-pill.left { left: 10px; }
+  .slider-pill.right { right: 10px; }
+
+  .slider-divider {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--ink-strong);
+    z-index: 18;
+    cursor: ew-resize;
+    transform: translateX(-1px);
+  }
+
+  .slider-handle {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    background: var(--ink-strong);
+    color: #FAF9F5;
+    border: 2px solid #FAF9F5;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .slider-controls {
+    padding: 8px 10px;
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .slider-controls input[type="range"] {
+    flex: 1;
+    accent-color: var(--ink-strong);
+    cursor: pointer;
+  }
+
+  /* Pins */
+  .pin {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: var(--crimson);
+    color: #FFFFFF;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.32);
+    z-index: 22;
+    cursor: pointer;
+    line-height: 1;
+    transition: transform 0.12s, background 0.12s;
+  }
+
+  .pin:hover,
+  .pin.focused {
+    transform: translate(-50%, -50%) scale(1.16);
+    background: var(--ink-strong);
+  }
+
+  /* Right Inspector Panel */
+  .inspector {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  .panel-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    min-width: 0;
+  }
+
+  .panel-head {
+    padding: 10px 13px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .panel-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-strong);
+    letter-spacing: 0.01em;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .count-pill {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--subtle);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+
+  .pins-list {
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 310px;
+    overflow-y: auto;
+  }
+
+  .pin-item {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: start;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--subtle);
+  }
+
+  .pin-item:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .pin-badge {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: var(--crimson);
+    color: #FFFFFF;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    margin-top: 2px;
+  }
+
+  .pin-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .pin-coords {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  .pin-input {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 12px;
+    font-family: var(--sans);
+    color: var(--ink);
+    background: var(--bg);
+    outline: none;
+  }
+
+  .pin-input:focus {
+    background: var(--surface);
+    border-color: var(--ink-strong);
+  }
+
+  .pin-del {
+    border: none;
+    background: transparent;
+    color: var(--muted-light);
+    font-size: 15px;
+    line-height: 1;
+    padding: 4px 5px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+
+  .pin-del:hover {
+    color: var(--crimson);
+    background: var(--fail-bg);
+  }
+
+  .empty-state {
+    font-size: 12px;
+    color: var(--muted);
+    padding: 6px 2px;
+  }
+
+  /* Live Markdown Fix Prompt */
+  .prompt-pre {
+    margin: 0;
+    padding: 12px 13px;
+    background: #18181B;
+    color: #F4F4F0;
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 320px;
+    overflow-y: auto;
+  }
+
+  /* Responsive Breakpoints — Zero Shell Overflow at 390x844 */
+  @media (max-width: 1060px) {
+    .workspace {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 680px) {
+    .topbar { padding: 8px 12px; }
+    .health-strip { padding: 8px 12px; }
+    .workspace { padding: 12px; gap: 12px; }
+    .sbs-grid { grid-template-columns: minmax(0, 1fr); }
+    .shortcut-hint { display: none; }
+    .chip { font-size: 10px; padding: 2px 6px; white-space: normal; }
+    .seg button { padding: 5px 8px; font-size: 11px; }
+    .brand-tag { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">VD</span>
+    <span class="brand-title">Visual Diff Review</span>
+    <span class="brand-tag">100% Offline Demo</span>
+  </div>
+  <div class="toolbar-groups">
+    <div class="seg" id="sampleSeg" role="tablist" aria-label="Sample Pages">
+      <button type="button" data-sample="forge" class="active">Sample A · ForgeCLI</button>
+      <button type="button" data-sample="metric">Sample B · MetricPulse</button>
+    </div>
+    <div class="seg" id="viewportSeg" role="tablist" aria-label="Viewport">
+      <button type="button" data-vp="desktop" class="active">Desktop 1440×900</button>
+      <button type="button" data-vp="mobile">Mobile 390×844</button>
+    </div>
+  </div>
+</header>
+
+<section class="health-strip" aria-label="Mechanical Health Telemetry">
+  <div class="health-chips" id="healthChips"></div>
+  <div class="shortcut-hint">Keys: [1-4] Mode · [Space] Blink · [←/→] Slider · [Click] Drop Pin</div>
+</section>
+
+<main class="workspace">
+  <section class="stage-panel">
+    <div class="stage-head">
+      <div class="stage-modes">
+        <div class="seg" id="modeSeg" role="tablist" aria-label="Comparison Mode">
+          <button type="button" data-mode="side" class="active">1. Side-by-Side / 并排</button>
+          <button type="button" data-mode="slider">2. Slider Wipe / 拉帘</button>
+          <button type="button" data-mode="blink">3. Blink [Space] / 闪切</button>
+          <button type="button" data-mode="heatmap">4. Pixel Heatmap / 热力</button>
+        </div>
+        <button type="button" class="btn sm" id="btnBlinkSwap" style="display:none">Swap Now</button>
+        <button type="button" class="btn sm" id="btnAutoBlink" style="display:none">Auto-Blink (600ms): Off</button>
+      </div>
+      <div class="stage-meta" id="stageMeta"></div>
+    </div>
+
+    <div class="stage-body">
+      <div class="stage-tip">
+        <span id="stageInstruction">Click anywhere on the candidate viewport to pin a visual issue at exact (x%, y%) coordinates.</span>
+        <span id="stageDiffSummary" style="font-family:var(--mono);font-size:11px;color:var(--ink);font-weight:600;"></span>
+      </div>
+      <div id="stageContainer"></div>
+    </div>
+  </section>
+
+  <aside class="inspector">
+    <div class="panel-box">
+      <div class="panel-head">
+        <span class="panel-title">Visual Pins <span class="count-pill" id="pinCount">0</span></span>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn sm" id="btnClearPins">Clear All</button>
+        </div>
+      </div>
+      <div class="pins-list" id="pinsList"></div>
+    </div>
+
+    <div class="panel-box">
+      <div class="panel-head">
+        <span class="panel-title">Live Markdown AI Fix Prompt</span>
+        <button type="button" class="btn primary sm" id="btnCopyPrompt">Copy Fix Prompt</button>
+      </div>
+      <pre class="prompt-pre" id="promptPreview"></pre>
+    </div>
+  </aside>
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  const SAMPLES = {
+    forge: {
+      id: "forge",
+      name: "ForgeCLI",
+      route: "/ (Developer CLI Landing)",
+      viewports: {
+        desktop: {
+          width: 1440,
+          height: 900,
+          label: "Desktop 1440×900",
+          health: {
+            overflowPass: true,
+            overflowText: "Overflow: PASS · 1440px ≤ 1440px",
+            brokenPass: true,
+            brokenText: "Broken Assets: PASS (0)",
+            consolePass: true,
+            consoleText: "Console / Page Errors: PASS (0 errors)",
+            analyticsText: "Analytics Blocked: ✓ (5 trackers aborted)",
+            failures: [],
+          },
+          starterPins: [
+            { x: 13.8, y: 55.6, note: "Restore primary CTA contrast to #18181B background with #FAF9F5 text (currently 2.1:1, fails WCAG AA)." },
+            { x: 18.2, y: 24.4, note: "Fix 'v2.4 LTS · MIT' badge top offset so it clears the H1 headline by at least 16px." },
+          ],
+        },
+        mobile: {
+          width: 390,
+          height: 844,
+          label: "Mobile 390×844",
+          health: {
+            overflowPass: false,
+            overflowText: "Overflow: FAIL · 468px > 390px (+78px)",
+            brokenPass: true,
+            brokenText: "Broken Assets: PASS (0)",
+            consolePass: true,
+            consoleText: "Console / Page Errors: PASS (0 errors)",
+            analyticsText: "Analytics Blocked: ✓ (5 trackers aborted)",
+            failures: [
+              "Horizontal overflow detected: scrollWidth 468px > innerWidth 390px (+78px) on install command block.",
+            ],
+          },
+          starterPins: [
+            { x: 86.5, y: 40.2, note: "Wrap 'npx @forge-cli/runner init --workspace --parallel' inside 390px container to eliminate +78px overflow." },
+            { x: 48.0, y: 49.5, note: "Restore primary CTA contrast to #18181B fill with #FAF9F5 text (16.4:1)." },
+          ],
+        },
+      },
+    },
+    metric: {
+      id: "metric",
+      name: "MetricPulse",
+      route: "/pricing (SaaS Pricing Cards)",
+      viewports: {
+        desktop: {
+          width: 1440,
+          height: 900,
+          label: "Desktop 1440×900",
+          health: {
+            overflowPass: true,
+            overflowText: "Overflow: PASS · 1440px ≤ 1440px",
+            brokenPass: false,
+            brokenText: "Broken Assets: FAIL (1 broken img)",
+            consolePass: true,
+            consoleText: "Console / Page Errors: PASS (0 errors)",
+            analyticsText: "Analytics Blocked: ✓ (5 trackers aborted)",
+            failures: [
+              "Broken image asset detected: preview-audit.png (img.naturalWidth === 0).",
+            ],
+          },
+          starterPins: [
+            { x: 54.8, y: 39.2, note: "Re-center 'MOST POPULAR' pill on Pro card top border so it does not collide with the $29 price row." },
+            { x: 76.2, y: 86.4, note: "Fix broken 'preview-audit.png' thumbnail (naturalWidth === 0) and align Pro card CTA baseline (-18px)." },
+          ],
+        },
+        mobile: {
+          width: 390,
+          height: 844,
+          label: "Mobile 390×844",
+          health: {
+            overflowPass: true,
+            overflowText: "Overflow: PASS · 390px ≤ 390px",
+            brokenPass: false,
+            brokenText: "Broken Assets: FAIL (1 broken img)",
+            consolePass: true,
+            consoleText: "Console / Page Errors: PASS (0 errors)",
+            analyticsText: "Analytics Blocked: ✓ (5 trackers aborted)",
+            failures: [
+              "Broken image asset detected: preview-audit.png (img.naturalWidth === 0).",
+            ],
+          },
+          starterPins: [
+            { x: 64.0, y: 41.0, note: "Re-center 'MOST POPULAR' badge and realign the Annual (Save 20%) toggle knob." },
+            { x: 50.0, y: 88.0, note: "Restore missing 'preview-audit.png' asset in Audit Export preview card." },
+          ],
+        },
+      },
+    },
+  };
+
+  const STATE = {
+    sample: "forge",
+    viewport: "mobile", // Start on Mobile? Let's start on desktop to match active button cleanly
+    mode: "side",
+    sliderPct: 50,
+    blinkSide: "after",
+    autoBlinkTimer: null,
+    draggingSlider: false,
+    focusedPinId: null,
+    pinsByKey: {},
+    renderCache: {},
+  };
+  STATE.viewport = "desktop";
+
+  // Seed initial starter pins per sample+viewport
+  let nextPinId = 1;
+  for (const sKey of Object.keys(SAMPLES)) {
+    for (const vKey of ["desktop", "mobile"]) {
+      const k = sKey + ":" + vKey;
+      STATE.pinsByKey[k] = SAMPLES[sKey].viewports[vKey].starterPins.map((p) => ({
+        id: nextPinId++,
+        x: p.x,
+        y: p.y,
+        note: p.note,
+      }));
+    }
+  }
+
+  const $ = (id) => document.getElementById(id);
+  const currentKey = () => STATE.sample + ":" + STATE.viewport;
+  const currentSpec = () => SAMPLES[STATE.sample].viewports[STATE.viewport];
+  const currentPins = () => STATE.pinsByKey[currentKey()];
+
+  // =========================================================================
+  // Procedural Canvas 2D Mockup Renderer (Zero External Assets / Zero Taint)
+  // =========================================================================
+
+  function rrect(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+
+  function fillStrokeBox(ctx, x, y, w, h, r, fill, stroke, lw = 1) {
+    rrect(ctx, x, y, w, h, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+  }
+
+  function drawPill(ctx, x, y, text, opts = {}) {
+    const font = opts.font || '600 13px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.font = font;
+    const tw = ctx.measureText(text).width;
+    const padX = opts.padX ?? 12;
+    const h = opts.h ?? 28;
+    const w = tw + padX * 2;
+    fillStrokeBox(ctx, x, y, w, h, opts.radius ?? 999, opts.bg || "#F3F1EA", opts.border || "#E5E2DC", 1);
+    ctx.fillStyle = opts.color || "#18181B";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, x + padX, y + h / 2 + 0.5);
+    return w;
+  }
+
+  function drawCheck(ctx, x, y, color = "#15803D") {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(x, y + 4);
+    ctx.lineTo(x + 4, y + 8);
+    ctx.lineTo(x + 11, y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawBrokenImageBox(ctx, x, y, w, h, filename) {
+    fillStrokeBox(ctx, x, y, w, h, 8, "#FEF2F2", "#FCA5A5", 1.5);
+    // Subtle diagonal hatch
+    ctx.save();
+    ctx.strokeStyle = "rgba(220,38,38,0.12)";
+    ctx.lineWidth = 1;
+    for (let i = -h; i < w; i += 14) {
+      ctx.beginPath();
+      ctx.moveTo(x + Math.max(0, i), y + Math.max(0, -i));
+      ctx.lineTo(x + Math.min(w, i + h), y + Math.min(h, w - i));
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Torn image icon
+    const cx = x + w / 2;
+    const cy = y + h / 2 - 10;
+    fillStrokeBox(ctx, cx - 18, cy - 14, 36, 28, 4, "#FFFFFF", "#DC2626", 1.5);
+    ctx.strokeStyle = "#DC2626";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(cx - 10, cy + 8);
+    ctx.lineTo(cx - 2, cy - 1);
+    ctx.lineTo(cx + 4, cy + 5);
+    ctx.lineTo(cx + 9, cy + 1);
+    ctx.lineTo(cx + 12, cy + 8);
+    ctx.stroke();
+    // Red slash
+    ctx.beginPath();
+    ctx.moveTo(cx - 12, cy - 10);
+    ctx.lineTo(cx + 12, cy + 10);
+    ctx.stroke();
+
+    ctx.fillStyle = "#B91C1C";
+    ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(filename + " (naturalWidth: 0)", cx, cy + 26);
+    ctx.textAlign = "left";
+  }
+
+  function drawMiniChartThumbnail(ctx, x, y, w, h, variant) {
+    fillStrokeBox(ctx, x, y, w, h, 8, "#FAF9F5", "#E5E2DC", 1);
+    if (variant === 0) {
+      // Bar chart
+      const bars = [26, 42, 34, 58, 49, 72, 64, 82];
+      const bw = Math.floor((w - 40) / bars.length) - 5;
+      bars.forEach((v, i) => {
+        const bh = Math.round((v / 100) * (h - 26));
+        fillStrokeBox(ctx, x + 20 + i * (bw + 5), y + h - 14 - bh, bw, bh, 3, i === 7 ? "#18181B" : "#D6D3CB", null);
+      });
+    } else if (variant === 1) {
+      // Alert routing nodes
+      ctx.strokeStyle = "#A1A1AA";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x + 28, y + h / 2);
+      ctx.lineTo(x + w / 2, y + h / 2 - 14);
+      ctx.lineTo(x + w - 28, y + h / 2 - 14);
+      ctx.moveTo(x + 28, y + h / 2);
+      ctx.lineTo(x + w / 2, y + h / 2 + 14);
+      ctx.lineTo(x + w - 28, y + h / 2 + 14);
+      ctx.stroke();
+      [[28, 0, "#18181B"], [w / 2, -14, "#15803D"], [w / 2, 14, "#B45309"], [w - 28, -14, "#18181B"], [w - 28, 14, "#18181B"]].forEach(([ox, oy, c]) => {
+        ctx.beginPath();
+        ctx.arc(x + ox, y + h / 2 + oy, 6, 0, Math.PI * 2);
+        ctx.fillStyle = c;
+        ctx.fill();
+      });
+    } else {
+      // Audit export clean table preview
+      fillStrokeBox(ctx, x + 16, y + 14, w - 32, 16, 4, "#E9E6DE", null);
+      for (let r = 0; r < 3; r++) {
+        const ry = y + 38 + r * 16;
+        fillStrokeBox(ctx, x + 16, ry, (w - 40) * 0.48, 8, 3, "#D6D3CB", null);
+        fillStrokeBox(ctx, x + 16 + (w - 40) * 0.56, ry, (w - 40) * 0.36, 8, 3, r === 0 ? "#15803D" : "#E5E2DC", null);
+      }
+    }
+  }
+
+  // ---- Sample A: ForgeCLI (Desktop 1440x900) ----
+  function renderForgeDesktop(ctx, isAfter) {
+    const W = 1440, H = 900;
+    ctx.fillStyle = "#FAF9F5";
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle top editorial grid accent
+    ctx.strokeStyle = "#ECE9E1";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, 74);
+    ctx.lineTo(W, 74);
+    ctx.stroke();
+
+    // Navbar
+    fillStrokeBox(ctx, 84, 21, 32, 32, 7, "#18181B", null);
+    ctx.fillStyle = "#FAF9F5";
+    ctx.font = '700 15px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.textBaseline = "middle";
+    ctx.fillText(">_", 91, 38);
+
+    ctx.fillStyle = "#18181B";
+    ctx.font = '700 18px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText("ForgeCLI", 128, 38);
+
+    ctx.fillStyle = "#52525B";
+    ctx.font = '500 14px -apple-system, BlinkMacSystemFont, sans-serif';
+    ["Docs", "Benchmarks", "Plugins", "Changelog"].forEach((nav, i) => {
+      ctx.fillText(nav, 270 + i * 102, 38);
+    });
+    drawPill(ctx, 1188, 23, "MIT · Open Source", { bg: "#FFFFFF", border: "#E5E2DC", color: "#3F3F46", h: 28 });
+
+    // Hero Left Column
+    const heroX = 84;
+    const h1Y = 232;
+
+    // Hero headline (drawn before overlapping pill in After)
+    ctx.fillStyle = "#141413";
+    ctx.font = '800 54px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.textBaseline = "top";
+    ctx.fillText("Deterministic builds", heroX, h1Y);
+    ctx.fillText("in under 400ms.", heroX, h1Y + 64);
+
+    // Regression #3: Version pill offset colliding with headline in After
+    if (!isAfter) {
+      drawPill(ctx, heroX, 178, "v2.4 LTS · MIT", { bg: "#ECFDF3", border: "#BBF7D0", color: "#15803D", h: 30 });
+    } else {
+      // Shifted downward/rightward overlapping top of H1
+      drawPill(ctx, heroX + 104, 214, "v2.4 LTS · MIT", { bg: "#FEF3C7", border: "#F59E0B", color: "#92400E", h: 30 });
+    }
+
+    ctx.fillStyle = "#52525B";
+    ctx.font = '400 19px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillText("Zero-config monorepo task runner with content-addressed caching,", heroX, 378);
+    ctx.fillText("hermetic sandboxes, and reproducible CI pipelines across machines.", heroX, 408);
+
+    // Regression #1 (Desktop companion): Install bar stretches & crowds right column in After
+    const cmdW = isAfter ? 748 : 566;
+    fillStrokeBox(ctx, heroX, 456, cmdW, 48, 8, "#FFFFFF", isAfter ? "#F87171" : "#E5E2DC", isAfter ? 1.5 : 1);
+    ctx.fillStyle = "#71717A";
+    ctx.font = '600 14px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.textBaseline = "middle";
+    ctx.fillText("$", heroX + 16, 480);
+    ctx.fillStyle = "#18181B";
+    ctx.fillText("npx @forge-cli/runner init --workspace --parallel", heroX + 34, 480);
+
+    // Regression #2: Primary CTA Contrast Degradation
+    if (!isAfter) {
+      fillStrokeBox(ctx, heroX, 528, 198, 50, 8, "#18181B", "#18181B", 1);
+      ctx.fillStyle = "#FAF9F5";
+    } else {
+      // Washed-out #E4E4E7 fill + #A1A1AA text (2.1:1 WCAG fail)
+      fillStrokeBox(ctx, heroX, 528, 198, 50, 8, "#E4E4E7", "#D4D4D8", 1);
+      ctx.fillStyle = "#A1A1AA";
+    }
+    ctx.font = '600 16px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText("Install CLI  ->", heroX + 42, 553);
+
+    // Secondary CTA
+    fillStrokeBox(ctx, heroX + 214, 528, 152, 50, 8, "#FFFFFF", "#D4CFC5", 1);
+    ctx.fillStyle = "#18181B";
+    ctx.fillText("Read Docs", heroX + 250, 553);
+
+    // Right Column: Terminal Card
+    const termX = 760, termY = 166, termW = 596, termH = 420;
+    fillStrokeBox(ctx, termX, termY, termW, termH, 12, "#1C1B19", "#2E2C28", 1);
+    // Window dots
+    ["#52525B", "#52525B", "#52525B"].forEach((c, idx) => {
+      ctx.beginPath();
+      ctx.arc(termX + 22 + idx * 16, termY + 22, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = c;
+      ctx.fill();
+    });
+    ctx.fillStyle = "#A1A1AA";
+    ctx.font = '500 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillText("forge-cli — workspace build", termX + 78, termY + 22);
+    ctx.strokeStyle = "#2E2C28";
+    ctx.beginPath();
+    ctx.moveTo(termX, termY + 42);
+    ctx.lineTo(termX + termW, termY + 42);
+    ctx.stroke();
+
+    const termLines = [
+      ["#A1A1AA", "$ forge run build test --affected"],
+      ["#D6D3CB", "  Resolving 14 packages in dependency graph..."],
+      ["#4ADE80", "  ✓ @core/schema      cached  (12ms)"],
+      ["#4ADE80", "  ✓ @core/runtime     cached  (18ms)"],
+      ["#4ADE80", "  ✓ @ui/primitives    cached  (24ms)"],
+      ["#FBBF24", "  ● @app/web          built   (296ms)"],
+      ["#4ADE80", "  ✓ @app/web:test     passed  (32ms)"],
+      ["#D6D3CB", ""],
+      ["#FAF9F5", "  Summary: 14 tasks · 13 cache hits · 382ms total"],
+      ["#4ADE80", "  Artifact hash: sha256:9f84b2c...e10a (verified)"],
+    ];
+    ctx.font = '500 14px ui-monospace, SFMono-Regular, Menlo, monospace';
+    termLines.forEach(([col, txt], idx) => {
+      ctx.fillStyle = col;
+      ctx.fillText(txt, termX + 22, termY + 72 + idx * 31);
+    });
+
+    // Bottom 3-Column Feature Strip
+    const feats = [
+      ["01 / CACHE", "Content-Addressed Replay", "Skip identical work across laptops and CI runners with verified digests."],
+      ["02 / SANDBOX", "Hermetic Task Isolation", "Explicit env allowlists stop hidden host leaks before they reach main."],
+      ["03 / SPEED", "Parallel DAG Scheduler", "Streams structured logs while saturating every available CPU core."],
+    ];
+    feats.forEach(([k, title, desc], i) => {
+      const fx = 84 + i * 432;
+      const fy = 648;
+      fillStrokeBox(ctx, fx, fy, 408, 178, 10, "#FFFFFF", "#E5E2DC", 1);
+      ctx.fillStyle = "#71717A";
+      ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textBaseline = "top";
+      ctx.fillText(k, fx + 22, fy + 22);
+      ctx.fillStyle = "#141413";
+      ctx.font = '700 19px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText(title, fx + 22, fy + 48);
+      ctx.fillStyle = "#52525B";
+      ctx.font = '400 14px -apple-system, BlinkMacSystemFont, sans-serif';
+      const words = desc.split(" ");
+      let line = "", ly = fy + 86;
+      for (const w of words) {
+        const test = line ? line + " " + w : w;
+        if (ctx.measureText(test).width > 360) {
+          ctx.fillText(line, fx + 22, ly);
+          line = w;
+          ly += 22;
+        } else {
+          line = test;
+        }
+      }
+      if (line) ctx.fillText(line, fx + 22, ly);
+    });
+
+    // Subtle footer divider
+    ctx.fillStyle = "#71717A";
+    ctx.font = '500 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillText("ForgeCLI v2.4.1  ·  MIT License  ·  Deterministic Build Engine", 84, 854);
+  }
+
+  // ---- Sample A: ForgeCLI (Mobile 390x844) ----
+  function renderForgeMobile(ctx, isAfter) {
+    const W = 390, H = 844;
+    ctx.fillStyle = "#FAF9F5";
+    ctx.fillRect(0, 0, W, H);
+
+    // Mobile Navbar
+    ctx.strokeStyle = "#E5E2DC";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, 58);
+    ctx.lineTo(W, 58);
+    ctx.stroke();
+
+    fillStrokeBox(ctx, 20, 15, 28, 28, 6, "#18181B", null);
+    ctx.fillStyle = "#FAF9F5";
+    ctx.font = '700 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.textBaseline = "middle";
+    ctx.fillText(">_", 26, 30);
+
+    ctx.fillStyle = "#18181B";
+    ctx.font = '700 16px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText("ForgeCLI", 58, 30);
+
+    // Menu hamburger
+    ctx.strokeStyle = "#18181B";
+    ctx.lineWidth = 2;
+    [22, 29, 36].forEach((my) => {
+      ctx.beginPath();
+      ctx.moveTo(346, my);
+      ctx.lineTo(368, my);
+      ctx.stroke();
+    });
+
+    // Hero Headline
+    ctx.fillStyle = "#141413";
+    ctx.font = '800 32px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.textBaseline = "top";
+    ctx.fillText("Deterministic builds", 20, 128);
+    ctx.fillText("in under 400ms.", 20, 166);
+
+    // Regression #3: Version pill offset colliding with headline
+    if (!isAfter) {
+      drawPill(ctx, 20, 82, "v2.4 LTS · MIT", { bg: "#ECFDF3", border: "#BBF7D0", color: "#15803D", h: 26, font: '600 12px ui-monospace, Menlo, monospace' });
+    } else {
+      drawPill(ctx, 88, 114, "v2.4 LTS · MIT", { bg: "#FEF3C7", border: "#F59E0B", color: "#92400E", h: 26, font: '600 12px ui-monospace, Menlo, monospace' });
+    }
+
+    ctx.fillStyle = "#52525B";
+    ctx.font = '400 15px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText("Zero-config monorepo task runner with", 20, 218);
+    ctx.fillText("content-addressed caching & sandboxes.", 20, 240);
+
+    // Regression #1: Mobile Horizontal Overflow (+78px past 390px)
+    if (!isAfter) {
+      // Cleanly wrapped 2-line install block inside 350px
+      fillStrokeBox(ctx, 20, 282, 350, 62, 8, "#FFFFFF", "#E5E2DC", 1);
+      ctx.font = '600 13px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = "#71717A";
+      ctx.fillText("$", 34, 296);
+      ctx.fillStyle = "#18181B";
+      ctx.fillText("npx @forge-cli/runner init", 50, 296);
+      ctx.fillStyle = "#52525B";
+      ctx.fillText("  --workspace --parallel", 50, 318);
+    } else {
+      // Unwrapped single-line bar breaking out past x=390 (scrollWidth 468px)
+      fillStrokeBox(ctx, 20, 282, 448, 52, 8, "#FFFFFF", "#DC2626", 1.5);
+      ctx.font = '600 13px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = "#71717A";
+      ctx.fillText("$", 34, 302);
+      ctx.fillStyle = "#18181B";
+      ctx.fillText("npx @forge-cli/runner init --workspace --parallel", 50, 302);
+
+      // Visible right-edge overflow bleed indicator strip at x=374..390
+      ctx.fillStyle = "rgba(220, 38, 38, 0.16)";
+      ctx.fillRect(364, 274, 26, 68);
+      ctx.strokeStyle = "#DC2626";
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(364, 274);
+      ctx.lineTo(364, 342);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      fillStrokeBox(ctx, 278, 340, 106, 22, 4, "#FEE2E2", "#FCA5A5", 1);
+      ctx.fillStyle = "#B91C1C";
+      ctx.font = '700 10px ui-monospace, Menlo, monospace';
+      ctx.textBaseline = "middle";
+      ctx.fillText("+78px OVERFLOW", 287, 351);
+      ctx.textBaseline = "top";
+    }
+
+    // Regression #2: Primary CTA Contrast Degradation
+    if (!isAfter) {
+      fillStrokeBox(ctx, 20, 372, 350, 48, 8, "#18181B", "#18181B", 1);
+      ctx.fillStyle = "#FAF9F5";
+    } else {
+      fillStrokeBox(ctx, 20, 372, 350, 48, 8, "#E4E4E7", "#D4D4D8", 1);
+      ctx.fillStyle = "#A1A1AA";
+    }
+    ctx.font = '600 15px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("Install CLI  ->", 195, 396);
+
+    fillStrokeBox(ctx, 20, 430, 350, 44, 8, "#FFFFFF", "#D4CFC5", 1);
+    ctx.fillStyle = "#18181B";
+    ctx.fillText("Read Documentation", 195, 452);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+
+    // Mobile Terminal Card
+    fillStrokeBox(ctx, 20, 496, 350, 212, 10, "#1C1B19", "#2E2C28", 1);
+    ctx.fillStyle = "#A1A1AA";
+    ctx.font = '500 11px ui-monospace, Menlo, monospace';
+    ctx.fillText("forge run build --affected", 36, 514);
+    ctx.strokeStyle = "#2E2C28";
+    ctx.beginPath();
+    ctx.moveTo(20, 536);
+    ctx.lineTo(370, 536);
+    ctx.stroke();
+
+    const mLines = [
+      ["#4ADE80", "✓ @core/schema    cached  12ms"],
+      ["#4ADE80", "✓ @core/runtime   cached  18ms"],
+      ["#FBBF24", "● @app/web        built  296ms"],
+      ["#4ADE80", "✓ @app/web:test   passed  32ms"],
+      ["#FAF9F5", "Total: 14 tasks · 382ms"],
+    ];
+    ctx.font = '500 12px ui-monospace, Menlo, monospace';
+    mLines.forEach(([col, txt], i) => {
+      ctx.fillStyle = col;
+      ctx.fillText(txt, 36, 552 + i * 28);
+    });
+
+    // Bottom Feature Card
+    fillStrokeBox(ctx, 20, 728, 350, 88, 10, "#FFFFFF", "#E5E2DC", 1);
+    ctx.fillStyle = "#71717A";
+    ctx.font = '700 10px ui-monospace, Menlo, monospace';
+    ctx.fillText("01 / HERMETIC CACHE", 36, 744);
+    ctx.fillStyle = "#141413";
+    ctx.font = '700 15px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText("Reproducible CI across every runner", 36, 764);
+    ctx.fillStyle = "#52525B";
+    ctx.font = '400 13px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText("Verified SHA-256 build digests with zero drift.", 36, 788);
+  }
+
+  // ---- Sample B: MetricPulse (Desktop 1440x900) ----
+  function renderMetricDesktop(ctx, isAfter) {
+    const W = 1440, H = 900;
+    ctx.fillStyle = "#FAF9F5";
+    ctx.fillRect(0, 0, W, H);
+
+    // Header
+    ctx.strokeStyle = "#E5E2DC";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, 68);
+    ctx.lineTo(W, 68);
+    ctx.stroke();
+
+    fillStrokeBox(ctx, 84, 19, 30, 30, 7, "#18181B", null);
+    ctx.strokeStyle = "#FAF9F5";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(90, 38);
+    ctx.lineTo(96, 30);
+    ctx.lineTo(101, 35);
+    ctx.lineTo(108, 26);
+    ctx.stroke();
+
+    ctx.fillStyle = "#141413";
+    ctx.font = '700 17px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.textBaseline = "middle";
+    ctx.fillText("MetricPulse", 124, 35);
+
+    ctx.fillStyle = "#52525B";
+    ctx.font = '500 14px -apple-system, BlinkMacSystemFont, sans-serif';
+    ["Product", "Pricing", "Status", "Docs"].forEach((t, i) => {
+      ctx.fillText(t, 286 + i * 92, 35);
+    });
+    fillStrokeBox(ctx, 1266, 18, 90, 32, 7, "#FFFFFF", "#D4CFC5", 1);
+    ctx.fillStyle = "#18181B";
+    ctx.font = '600 13px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText("Sign in", 1290, 35);
+
+    // Centered Heading
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = "#141413";
+    ctx.font = '800 40px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText("Predictable telemetry pricing", W / 2, 98);
+    ctx.fillStyle = "#52525B";
+    ctx.font = '400 16px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText("Flat workspace tiers with zero surprise ingestion overages.", W / 2, 150);
+
+    // Annual Toggle Row
+    const togY = 194;
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#71717A";
+    ctx.font = '500 14px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText("Monthly", W / 2 - 42, togY + 13);
+
+    // Toggle track
+    fillStrokeBox(ctx, W / 2 - 28, togY, 52, 26, 999, "#18181B", "#18181B", 1);
+    // Regression #2: Toggle knob misaligned outside track in After
+    ctx.beginPath();
+    ctx.arc(isAfter ? (W / 2 + 24) : (W / 2 + 11), isAfter ? (togY + 21) : (togY + 13), 9.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#FAF9F5";
+    ctx.fill();
+    if (isAfter) {
+      ctx.strokeStyle = "#DC2626";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#141413";
+    ctx.font = '600 14px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText("Annual", W / 2 + 38, togY + 13);
+    drawPill(ctx, W / 2 + 94, togY, "Save 20%", { bg: "#ECFDF3", border: "#BBF7D0", color: "#15803D", h: 25, font: '700 11px ui-monospace, Menlo, monospace' });
+
+    // 3 Pricing Cards
+    const plans = [
+      {
+        name: "Starter",
+        price: "$0",
+        sub: "For solo side projects",
+        cta: "Start Free",
+        primary: false,
+        features: ["100k events / month", "7-day retention", "2 team seats", "Webhook alerts"],
+      },
+      {
+        name: "Pro",
+        price: "$29",
+        sub: "For growing product teams",
+        cta: "Start 14-day trial",
+        primary: true,
+        features: ["5M events / month", "90-day retention", "Unlimited seats", "Slack + PagerDuty routing"],
+      },
+      {
+        name: "Enterprise",
+        price: "$99",
+        sub: "Compliance & custom SLAs",
+        cta: "Contact Sales",
+        primary: false,
+        features: ["50M+ events / month", "365-day retention", "SAML SSO + Audit logs", "Dedicated EU/US region"],
+      },
+    ];
+
+    const cardW = 398, cardH = 382, gap = 39, startX = 84, cardY = 256;
+    plans.forEach((p, idx) => {
+      const cx = startX + idx * (cardW + gap);
+      fillStrokeBox(ctx, cx, cardY, cardW, cardH, 12, "#FFFFFF", p.primary ? "#18181B" : "#E5E2DC", p.primary ? 2 : 1);
+
+      ctx.textBaseline = "top";
+      ctx.fillStyle = "#141413";
+      ctx.font = '700 20px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText(p.name, cx + 28, cardY + 32);
+
+      ctx.fillStyle = "#52525B";
+      ctx.font = '400 14px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText(p.sub, cx + 28, cardY + 60);
+
+      // Price row
+      ctx.fillStyle = "#141413";
+      ctx.font = '800 44px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText(p.price, cx + 28, cardY + 96);
+      ctx.fillStyle = "#71717A";
+      ctx.font = '500 15px -apple-system, BlinkMacSystemFont, sans-serif';
+      const pw = ctx.measureText(p.price).width;
+      ctx.fillText(" / mo", cx + 32 + pw, cardY + 118);
+
+      // Regression #1: "MOST POPULAR" badge collides with $29 price row in After
+      if (p.primary) {
+        if (!isAfter) {
+          drawPill(ctx, cx + cardW / 2 - 64, cardY - 14, "MOST POPULAR", {
+            bg: "#18181B", border: "#18181B", color: "#FAF9F5", h: 26,
+            font: '700 11px ui-monospace, Menlo, monospace',
+          });
+        } else {
+          drawPill(ctx, cx + 112, cardY + 104, "MOST POPULAR", {
+            bg: "#FEF3C7", border: "#F59E0B", color: "#92400E", h: 26,
+            font: '700 11px ui-monospace, Menlo, monospace',
+          });
+        }
+      }
+
+      // Feature list
+      ctx.strokeStyle = "#F3F1EA";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx + 28, cardY + 162);
+      ctx.lineTo(cx + cardW - 28, cardY + 162);
+      ctx.stroke();
+
+      p.features.forEach((f, fi) => {
+        const fy = cardY + 180 + fi * 30;
+        drawCheck(ctx, cx + 28, fy + 3, p.primary ? "#15803D" : "#52525B");
+        ctx.fillStyle = "#27272A";
+        ctx.font = '400 14px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillText(f, cx + 50, fy);
+      });
+
+      // Regression #3: Pro CTA drops 18px out of baseline alignment in After
+      const ctaY = cardY + 312 + (isAfter && p.primary ? 18 : 0);
+      fillStrokeBox(ctx, cx + 28, ctaY, cardW - 56, 44, 8, p.primary ? "#18181B" : "#FAF9F5", p.primary ? "#18181B" : "#D4CFC5", 1);
+      ctx.fillStyle = p.primary ? "#FAF9F5" : "#18181B";
+      ctx.font = '600 14px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(p.cta, cx + cardW / 2, ctaY + 22);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+    });
+
+    // Bottom 3 Integration / Feature Preview Thumbnails
+    const stripY = 674;
+    ctx.fillStyle = "#71717A";
+    ctx.font = '700 11px ui-monospace, Menlo, monospace';
+    ctx.fillText("INCLUDED IN EVERY WORKSPACE", 84, stripY);
+
+    const thumbs = [
+      ["Live Latency Charts", "Sub-second percentile histograms"],
+      ["Smart Alert Routing", "Deduplicate noisy incident webhooks"],
+      ["Audit Export", "Signed CSV & JSON compliance logs"],
+    ];
+    thumbs.forEach(([title, sub], i) => {
+      const tx = 84 + i * 437;
+      const ty = stripY + 24;
+      fillStrokeBox(ctx, tx, ty, 398, 166, 10, "#FFFFFF", "#E5E2DC", 1);
+      // Regression #4: Broken image placeholder on Audit Export thumbnail in After
+      if (isAfter && i === 2) {
+        drawBrokenImageBox(ctx, tx + 16, ty + 16, 366, 94, "preview-audit.png");
+      } else {
+        drawMiniChartThumbnail(ctx, tx + 16, ty + 16, 366, 94, i);
+      }
+      ctx.fillStyle = "#141413";
+      ctx.font = '700 14px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText(title, tx + 16, ty + 122);
+      ctx.fillStyle = "#52525B";
+      ctx.font = '400 12px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText(sub, tx + 16, ty + 142);
+    });
+  }
+
+  // ---- Sample B: MetricPulse (Mobile 390x844) ----
+  function renderMetricMobile(ctx, isAfter) {
+    const W = 390, H = 844;
+    ctx.fillStyle = "#FAF9F5";
+    ctx.fillRect(0, 0, W, H);
+
+    // Header
+    ctx.strokeStyle = "#E5E2DC";
+    ctx.beginPath();
+    ctx.moveTo(0, 54);
+    ctx.lineTo(W, 54);
+    ctx.stroke();
+
+    fillStrokeBox(ctx, 18, 14, 26, 26, 6, "#18181B", null);
+    ctx.fillStyle = "#141413";
+    ctx.font = '700 15px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.textBaseline = "middle";
+    ctx.fillText("MetricPulse", 52, 27);
+    ctx.fillStyle = "#52525B";
+    ctx.font = '600 12px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText("Sign in", 332, 27);
+
+    // Title
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = "#141413";
+    ctx.font = '800 24px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText("Predictable pricing", W / 2, 74);
+
+    // Toggle
+    const ty = 116;
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#71717A";
+    ctx.font = '500 13px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText("Monthly", 136, ty + 12);
+    fillStrokeBox(ctx, 146, ty, 48, 24, 999, "#18181B", "#18181B", 1);
+    ctx.beginPath();
+    ctx.arc(isAfter ? 193 : 182, isAfter ? (ty + 20) : (ty + 12), 8.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#FAF9F5";
+    ctx.fill();
+    if (isAfter) {
+      ctx.strokeStyle = "#DC2626";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#141413";
+    ctx.font = '600 13px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText("Annual", 204, ty + 12);
+    drawPill(ctx, 254, ty, "Save 20%", { bg: "#ECFDF3", border: "#BBF7D0", color: "#15803D", h: 24, font: '700 10px ui-monospace, Menlo, monospace', padX: 8 });
+
+    // Starter Card (Compact)
+    ctx.textBaseline = "top";
+    fillStrokeBox(ctx, 18, 160, 354, 120, 10, "#FFFFFF", "#E5E2DC", 1);
+    ctx.fillStyle = "#141413";
+    ctx.font = '700 16px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText("Starter", 34, 176);
+    ctx.font = '800 28px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText("$0", 34, 200);
+    ctx.fillStyle = "#71717A";
+    ctx.font = '400 13px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText("/ mo · 100k events · 7-day retention", 74, 212);
+    fillStrokeBox(ctx, 34, 238, 322, 32, 7, "#FAF9F5", "#D4CFC5", 1);
+    ctx.fillStyle = "#18181B";
+    ctx.font = '600 13px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("Start Free", 195, 254);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+
+    // Pro Card
+    const py = 304;
+    fillStrokeBox(ctx, 18, py, 354, 324, 10, "#FFFFFF", "#18181B", 2);
+    ctx.fillStyle = "#141413";
+    ctx.font = '700 18px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText("Pro", 34, py + 24);
+    ctx.font = '800 36px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText("$29", 34, py + 52);
+    ctx.fillStyle = "#71717A";
+    ctx.font = '500 14px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText(" / mo", 104, py + 70);
+
+    // Badge collision in After
+    if (!isAfter) {
+      drawPill(ctx, 134, py - 12, "MOST POPULAR", { bg: "#18181B", border: "#18181B", color: "#FAF9F5", h: 24, font: '700 10px ui-monospace, Menlo, monospace' });
+    } else {
+      drawPill(ctx, 88, py + 58, "MOST POPULAR", { bg: "#FEF3C7", border: "#F59E0B", color: "#92400E", h: 24, font: '700 10px ui-monospace, Menlo, monospace' });
+    }
+
+    const pFeats = ["5M events / month", "90-day retention", "Unlimited team seats", "Slack + PagerDuty routing"];
+    pFeats.forEach((f, i) => {
+      const fy = py + 114 + i * 32;
+      drawCheck(ctx, 34, fy + 3, "#15803D");
+      ctx.fillStyle = "#27272A";
+      ctx.font = '400 14px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText(f, 54, fy);
+    });
+
+    const pCtaY = py + 258 + (isAfter ? 14 : 0);
+    fillStrokeBox(ctx, 34, pCtaY, 322, 42, 8, "#18181B", "#18181B", 1);
+    ctx.fillStyle = "#FAF9F5";
+    ctx.font = '600 14px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("Start 14-day trial", 195, pCtaY + 21);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+
+    // Audit Export Thumbnail Card
+    const ay = 654;
+    fillStrokeBox(ctx, 18, ay, 354, 166, 10, "#FFFFFF", "#E5E2DC", 1);
+    if (isAfter) {
+      drawBrokenImageBox(ctx, 32, ay + 14, 326, 98, "preview-audit.png");
+    } else {
+      drawMiniChartThumbnail(ctx, 32, ay + 14, 326, 98, 2);
+    }
+    ctx.fillStyle = "#141413";
+    ctx.font = '700 14px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText("Audit Export", 32, ay + 124);
+    ctx.fillStyle = "#52525B";
+    ctx.font = '400 12px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText("Signed CSV & JSON compliance logs", 32, ay + 144);
+  }
+
+  // Generate & Cache Before, After, and Real Canvas RGBA Pixel Heatmap Diff
+  function getRenderedPair(sampleId, vpKey) {
+    const cacheKey = sampleId + ":" + vpKey;
+    if (STATE.renderCache[cacheKey]) return STATE.renderCache[cacheKey];
+
+    const spec = SAMPLES[sampleId].viewports[vpKey];
+    const w = spec.width;
+    const h = spec.height;
+
+    const cBefore = document.createElement("canvas");
+    const cAfter = document.createElement("canvas");
+    const cDiff = document.createElement("canvas");
+    cBefore.width = cAfter.width = cDiff.width = w;
+    cBefore.height = cAfter.height = cDiff.height = h;
+
+    const gB = cBefore.getContext("2d");
+    const gA = cAfter.getContext("2d");
+    const gD = cDiff.getContext("2d");
+
+    if (sampleId === "forge" && vpKey === "desktop") {
+      renderForgeDesktop(gB, false);
+      renderForgeDesktop(gA, true);
+    } else if (sampleId === "forge" && vpKey === "mobile") {
+      renderForgeMobile(gB, false);
+      renderForgeMobile(gA, true);
+    } else if (sampleId === "metric" && vpKey === "desktop") {
+      renderMetricDesktop(gB, false);
+      renderMetricDesktop(gA, true);
+    } else {
+      renderMetricMobile(gB, false);
+      renderMetricMobile(gA, true);
+    }
+
+    // Genuine RGBA getImageData pixel-by-pixel heatmap calculation
+    const dB = gB.getImageData(0, 0, w, h).data;
+    const dA = gA.getImageData(0, 0, w, h).data;
+    const out = gD.createImageData(w, h);
+    const dO = out.data;
+
+    let changedPixels = 0;
+    const totalPixels = w * h;
+    for (let i = 0; i < dB.length; i += 4) {
+      const dr = Math.abs(dB[i] - dA[i]);
+      const dg = Math.abs(dB[i + 1] - dA[i + 1]);
+      const db = Math.abs(dB[i + 2] - dA[i + 2]);
+      const delta = dr + dg + db;
+      if (delta > 24) {
+        changedPixels++;
+        // Vivid magenta/coral highlight scaled slightly by intensity
+        const strong = delta > 90;
+        dO[i] = strong ? 225 : 255;
+        dO[i + 1] = strong ? 29 : 46;
+        dO[i + 2] = strong ? 72 : 99;
+        dO[i + 3] = 240;
+      } else {
+        // Desaturated warm paper-gray background for effortless spatial orientation
+        const lum = Math.round(0.299 * dA[i] + 0.587 * dA[i + 1] + 0.114 * dA[i + 2]);
+        const muted = Math.round(lum * 0.34 + 167);
+        dO[i] = muted;
+        dO[i + 1] = Math.max(0, muted - 1);
+        dO[i + 2] = Math.max(0, muted - 5);
+        dO[i + 3] = 255;
+      }
+    }
+    gD.putImageData(out, 0, 0);
+
+    const pct = Number(((changedPixels / totalPixels) * 100).toFixed(2));
+    const result = {
+      width: w,
+      height: h,
+      changedPixels,
+      totalPixels,
+      pct,
+      beforeUrl: cBefore.toDataURL("image/png"),
+      afterUrl: cAfter.toDataURL("image/png"),
+      diffUrl: cDiff.toDataURL("image/png"),
+    };
+    STATE.renderCache[cacheKey] = result;
+    return result;
+  }
+
+  // =========================================================================
+  // Layout Zone Inference & Structured Markdown AI Fix Prompt
+  // =========================================================================
+
+  function inferLayoutZone(xPct, yPct) {
+    const vBand = yPct < 10 ? "Top Navigation" : yPct < 45 ? "Top Hero / Upper Content" : yPct < 75 ? "Mid Section / Main Cards" : "Lower Section / Footer Strip";
+    const hBand = xPct < 33 ? "Left" : xPct > 67 ? "Right Edge" : "Center";
+    return vBand + " / " + hBand;
+  }
+
+  function buildFixPrompt() {
+    const sample = SAMPLES[STATE.sample];
+    const spec = currentSpec();
+    const pair = getRenderedPair(STATE.sample, STATE.viewport);
+    const pins = currentPins();
+
+    const lines = [
+      "## Visual Diff Fix Request",
+      "",
+      "- **Sample / Route**: `" + sample.name + "` — `" + sample.route + "`",
+      "- **Viewport**: `" + spec.label + "` (`" + spec.width + "x" + spec.height + "`)",
+      "- **Pixel Delta**: `" + pair.pct + "%` (`" + pair.changedPixels.toLocaleString() + "` changed px)",
+      "- **Mechanical Checks**:",
+      "  - " + spec.health.overflowText,
+      "  - " + spec.health.brokenText,
+      "  - " + spec.health.consoleText,
+      "  - " + spec.health.analyticsText,
+    ];
+
+    if (spec.health.failures.length > 0) {
+      lines.push("", "### Mechanical Failures (Must Fix First)");
+      spec.health.failures.forEach((f) => lines.push("- [FAIL] " + f));
+    }
+
+    lines.push("", "### Pinned Visual Annotations (" + pins.length + ")");
+    if (pins.length === 0) {
+      lines.push("- No pins placed yet. Click anywhere on the stage to drop a numbered pin.");
+    } else {
+      pins.forEach((p, idx) => {
+        const zone = inferLayoutZone(p.x, p.y);
+        const desc = (p.note || "").trim() || "(Add reviewer instruction)";
+        lines.push(
+          "- **#" + (idx + 1) + "** `(" + p.x.toFixed(1) + "%, " + p.y.toFixed(1) + "%)` [" + zone + "]: " + desc
+        );
+      });
+    }
+
+    lines.push(
+      "",
+      "### Guardrail",
+      "Fix ONLY the listed regressions without refactoring unrelated layout sections. Re-run `visual_diff_review.mjs` after patching."
+    );
+    return lines.join("\n");
+  }
+
+  // =========================================================================
+  // UI Rendering
+  // =========================================================================
+
+  function renderHealthBar() {
+    const spec = currentSpec();
+    const pair = getRenderedPair(STATE.sample, STATE.viewport);
+    const h = spec.health;
+
+    const chips = [
+      `<span class="chip ${h.overflowPass ? "ok" : "fail"}"><span class="dot"></span>${h.overflowText}</span>`,
+      `<span class="chip ${h.brokenPass ? "ok" : "fail"}"><span class="dot"></span>${h.brokenText}</span>`,
+      `<span class="chip ${h.consolePass ? "ok" : "fail"}"><span class="dot"></span>${h.consoleText}</span>`,
+      `<span class="chip ok"><span class="dot"></span>${h.analyticsText}</span>`,
+      `<span class="chip diff">Changed: ${pair.pct}% (${pair.changedPixels.toLocaleString()} px)</span>`,
+    ];
+    $("healthChips").innerHTML = chips.join("");
+  }
+
+  function renderPrompt() {
+    $("promptPreview").textContent = buildFixPrompt();
+  }
+
+  function renderPinsList() {
+    const pins = currentPins();
+    $("pinCount").textContent = String(pins.length);
+    const list = $("pinsList");
+    list.innerHTML = "";
+
+    if (pins.length === 0) {
+      list.innerHTML = '<div class="empty-state">No pins on this view. Click anywhere on the comparison stage to add pin #1.</div>';
+      renderPrompt();
+      return;
+    }
+
+    pins.forEach((pin, idx) => {
+      const row = document.createElement("div");
+      row.className = "pin-item";
+
+      const badge = document.createElement("div");
+      badge.className = "pin-badge";
+      badge.textContent = String(idx + 1);
+      badge.title = "Highlight pin #" + (idx + 1);
+      badge.onclick = () => {
+        STATE.focusedPinId = pin.id;
+        syncPinHighlights();
+      };
+
+      const fields = document.createElement("div");
+      fields.className = "pin-fields";
+
+      const meta = document.createElement("div");
+      meta.className = "pin-coords";
+      meta.textContent = "(" + pin.x.toFixed(1) + "%, " + pin.y.toFixed(1) + "%) · " + inferLayoutZone(pin.x, pin.y);
+
+      const input = document.createElement("input");
+      input.type = "text";
+      input.className = "pin-input";
+      input.placeholder = "Describe expected visual fix...";
+      input.value = pin.note;
+      input.dataset.pinId = String(pin.id);
+      input.onfocus = () => {
+        STATE.focusedPinId = pin.id;
+        syncPinHighlights();
+      };
+      input.oninput = () => {
+        pin.note = input.value;
+        renderPrompt();
+      };
+
+      fields.appendChild(meta);
+      fields.appendChild(input);
+
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "pin-del";
+      del.setAttribute("aria-label", "Delete pin " + (idx + 1));
+      del.textContent = "×";
+      del.onclick = () => {
+        const arr = currentPins();
+        const pos = arr.findIndex((p) => p.id === pin.id);
+        if (pos >= 0) arr.splice(pos, 1);
+        renderAll();
+      };
+
+      row.appendChild(badge);
+      row.appendChild(fields);
+      row.appendChild(del);
+      list.appendChild(row);
+    });
+
+    renderPrompt();
+  }
+
+  function syncPinHighlights() {
+    document.querySelectorAll(".pin").forEach((el) => {
+      el.classList.toggle("focused", Number(el.dataset.pinId) === STATE.focusedPinId);
+    });
+  }
+
+  function attachPinsAndClick(container) {
+    currentPins().forEach((pin, idx) => {
+      const marker = document.createElement("div");
+      marker.className = "pin" + (pin.id === STATE.focusedPinId ? " focused" : "");
+      marker.dataset.pinId = String(pin.id);
+      marker.style.left = pin.x + "%";
+      marker.style.top = pin.y + "%";
+      marker.textContent = String(idx + 1);
+      marker.title = "#" + (idx + 1) + ": " + (pin.note || "Click to edit");
+      marker.onclick = (e) => {
+        e.stopPropagation();
+        STATE.focusedPinId = pin.id;
+        syncPinHighlights();
+        const inp = $("pinsList").querySelector('input[data-pin-id="' + pin.id + '"]');
+        if (inp) inp.focus();
+      };
+      container.appendChild(marker);
+    });
+
+    container.onclick = (e) => {
+      if (STATE.draggingSlider) return;
+      if (e.target.closest(".pin") || e.target.closest(".slider-divider")) return;
+      const rect = container.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const x = Math.max(0, Math.min(100, Number((((e.clientX - rect.left) / rect.width) * 100).toFixed(1))));
+      const y = Math.max(0, Math.min(100, Number((((e.clientY - rect.top) / rect.height) * 100).toFixed(1))));
+      const newPin = { id: nextPinId++, x, y, note: "" };
+      currentPins().push(newPin);
+      STATE.focusedPinId = newPin.id;
+      renderAll();
+      const inp = $("pinsList").querySelector('input[data-pin-id="' + newPin.id + '"]');
+      if (inp) inp.focus();
+    };
+  }
+
+  function updateSliderPosition(pct) {
+    STATE.sliderPct = Math.max(0, Math.min(100, pct));
+    const overlay = $("sliderOverlay");
+    const divider = $("sliderDivider");
+    const range = $("sliderRange");
+    const readout = $("sliderReadout");
+    if (overlay) overlay.style.clipPath = "inset(0 " + (100 - STATE.sliderPct).toFixed(2) + "% 0 0)";
+    if (divider) divider.style.left = STATE.sliderPct.toFixed(2) + "%";
+    if (range) range.value = String(Math.round(STATE.sliderPct));
+    if (readout) readout.textContent = Math.round(STATE.sliderPct) + "%";
+  }
+
+  function renderStage() {
+    const pair = getRenderedPair(STATE.sample, STATE.viewport);
+    const isMobileVp = STATE.viewport === "mobile";
+    const container = $("stageContainer");
+    container.innerHTML = "";
+
+    const inBlink = STATE.mode === "blink";
+    $("btnBlinkSwap").style.display = inBlink ? "inline-flex" : "none";
+    $("btnAutoBlink").style.display = inBlink ? "inline-flex" : "none";
+    $("stageMeta").textContent = SAMPLES[STATE.sample].name + " · " + currentSpec().label;
+    $("stageDiffSummary").textContent = "Changed: " + pair.pct + "% (" + pair.changedPixels.toLocaleString() + " / " + pair.totalPixels.toLocaleString() + " px)";
+
+    if (STATE.mode === "side") {
+      $("stageInstruction").textContent = "Side-by-Side: click anywhere on the AFTER (Candidate) frame to drop a numbered annotation pin.";
+      const grid = document.createElement("div");
+      grid.className = "sbs-grid" + (isMobileVp ? " mobile-view" : "");
+
+      const frameA = document.createElement("div");
+      frameA.className = "frame";
+      frameA.innerHTML = '<div class="frame-bar"><span>BEFORE (Baseline)</span><span class="sub">' + pair.width + '×' + pair.height + '</span></div>';
+      const layerA = document.createElement("div");
+      layerA.className = "canvas-layer";
+      layerA.innerHTML = '<img alt="Before baseline" src="' + pair.beforeUrl + '" />';
+      frameA.appendChild(layerA);
+
+      const frameB = document.createElement("div");
+      frameB.className = "frame";
+      frameB.innerHTML = '<div class="frame-bar is-after"><span>AFTER (Candidate)</span><span class="sub">Click to pin</span></div>';
+      const layerB = document.createElement("div");
+      layerB.className = "canvas-layer";
+      layerB.innerHTML = '<img alt="After candidate" src="' + pair.afterUrl + '" />';
+      attachPinsAndClick(layerB);
+      frameB.appendChild(layerB);
+
+      grid.appendChild(frameA);
+      grid.appendChild(frameB);
+      container.appendChild(grid);
+    } else if (STATE.mode === "slider") {
+      $("stageInstruction").textContent = "Slider Wipe: drag the center divider (or use ← / → keys) to compare After over Before. Click anywhere else to drop a pin.";
+      const shell = document.createElement("div");
+      shell.className = "frame slider-shell" + (isMobileVp ? " mobile-single" : "");
+      shell.innerHTML = '<div class="frame-bar"><span>SLIDER WIPE · Left = AFTER, Right = BEFORE</span><span class="sub" id="sliderReadout">' + Math.round(STATE.sliderPct) + '%</span></div>';
+
+      const vp = document.createElement("div");
+      vp.className = "slider-viewport";
+      vp.innerHTML =
+        '<img alt="Before baseline" src="' + pair.beforeUrl + '" />' +
+        '<div class="slider-overlay" id="sliderOverlay" style="clip-path:inset(0 ' + (100 - STATE.sliderPct).toFixed(2) + '% 0 0)"><img alt="After candidate" src="' + pair.afterUrl + '" /></div>' +
+        '<span class="slider-pill left">AFTER</span>' +
+        '<span class="slider-pill right">BEFORE</span>' +
+        '<div class="slider-divider" id="sliderDivider" style="left:' + STATE.sliderPct.toFixed(2) + '%"><div class="slider-handle">⇄</div></div>';
+
+      attachPinsAndClick(vp);
+
+      const divider = vp.querySelector("#sliderDivider");
+      const moveFromClientX = (clientX) => {
+        const rect = vp.getBoundingClientRect();
+        if (!rect.width) return;
+        updateSliderPosition(((clientX - rect.left) / rect.width) * 100);
+      };
+
+      divider.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        STATE.draggingSlider = true;
+        divider.setPointerCapture(e.pointerId);
+      });
+      divider.addEventListener("pointermove", (e) => {
+        if (!STATE.draggingSlider) return;
+        moveFromClientX(e.clientX);
+      });
+      divider.addEventListener("pointerup", () => {
+        setTimeout(() => { STATE.draggingSlider = false; }, 35);
+      });
+      divider.addEventListener("pointercancel", () => {
+        STATE.draggingSlider = false;
+      });
+
+      const controls = document.createElement("div");
+      controls.className = "slider-controls";
+      controls.innerHTML = '<span>0% (Before)</span><input id="sliderRange" type="range" min="0" max="100" value="' + Math.round(STATE.sliderPct) + '" aria-label="Slider wipe position" /><span>100% (After)</span>';
+      controls.querySelector("#sliderRange").oninput = (e) => updateSliderPosition(Number(e.target.value));
+
+      shell.appendChild(vp);
+      shell.appendChild(controls);
+      container.appendChild(shell);
+    } else if (STATE.mode === "blink") {
+      $("stageInstruction").textContent = "Blink Toggle: press Spacebar (or click Swap Now / Auto-Blink) to flash between Before and After in the exact same frame.";
+      const frame = document.createElement("div");
+      frame.className = "frame" + (isMobileVp ? " mobile-single" : "");
+      const isAfter = STATE.blinkSide === "after";
+      frame.innerHTML =
+        '<div class="frame-bar"><span>SHOWING: ' + (isAfter ? "AFTER (Candidate)" : "BEFORE (Baseline)") + '</span>' +
+        '<span class="sub">Press [Space] to flip</span></div>';
+      const layer = document.createElement("div");
+      layer.className = "canvas-layer";
+      layer.innerHTML = '<img alt="' + (isAfter ? "After candidate" : "Before baseline") + '" src="' + (isAfter ? pair.afterUrl : pair.beforeUrl) + '" />';
+      attachPinsAndClick(layer);
+      frame.appendChild(layer);
+      container.appendChild(frame);
+    } else if (STATE.mode === "heatmap") {
+      $("stageInstruction").textContent = "Pixel Heatmap: real canvas RGBA diff — unchanged pixels dimmed to paper-gray, changed pixels highlighted in magenta.";
+      const frame = document.createElement("div");
+      frame.className = "frame" + (isMobileVp ? " mobile-single" : "");
+      frame.innerHTML =
+        '<div class="frame-bar"><span>PIXEL HEATMAP DIFF</span>' +
+        '<span class="sub" style="color:#BE123C;font-weight:700;">Changed: ' + pair.pct + '% (' + pair.changedPixels.toLocaleString() + ' px)</span></div>';
+      const layer = document.createElement("div");
+      layer.className = "canvas-layer";
+      layer.innerHTML = '<img alt="Pixel heatmap diff" src="' + pair.diffUrl + '" />';
+      attachPinsAndClick(layer);
+      frame.appendChild(layer);
+      container.appendChild(frame);
+    }
+  }
+
+  function renderAll() {
+    renderHealthBar();
+    renderStage();
+    renderPinsList();
+  }
+
+  function stopAutoBlink() {
+    if (STATE.autoBlinkTimer) {
+      clearInterval(STATE.autoBlinkTimer);
+      STATE.autoBlinkTimer = null;
+      $("btnAutoBlink").textContent = "Auto-Blink (600ms): Off";
+      $("btnAutoBlink").classList.remove("active-soft");
+    }
+  }
+
+  function setMode(mode) {
+    STATE.mode = mode;
+    if (mode !== "blink") stopAutoBlink();
+    $("modeSeg").querySelectorAll("button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.mode === mode);
+    });
+    renderStage();
+  }
+
+  // =========================================================================
+  // Event Wiring
+  // =========================================================================
+
+  $("sampleSeg").querySelectorAll("button").forEach((btn) => {
+    btn.onclick = () => {
+      STATE.sample = btn.dataset.sample;
+      $("sampleSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === btn));
+      STATE.focusedPinId = null;
+      renderAll();
+    };
+  });
+
+  $("viewportSeg").querySelectorAll("button").forEach((btn) => {
+    btn.onclick = () => {
+      STATE.viewport = btn.dataset.vp;
+      $("viewportSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === btn));
+      STATE.focusedPinId = null;
+      renderAll();
+    };
+  });
+
+  $("modeSeg").querySelectorAll("button").forEach((btn) => {
+    btn.onclick = () => setMode(btn.dataset.mode);
+  });
+
+  $("btnBlinkSwap").onclick = () => {
+    STATE.blinkSide = STATE.blinkSide === "after" ? "before" : "after";
+    renderStage();
+  };
+
+  $("btnAutoBlink").onclick = () => {
+    if (STATE.autoBlinkTimer) {
+      stopAutoBlink();
+    } else {
+      $("btnAutoBlink").textContent = "Auto-Blink (600ms): On";
+      $("btnAutoBlink").classList.add("active-soft");
+      STATE.autoBlinkTimer = setInterval(() => {
+        STATE.blinkSide = STATE.blinkSide === "after" ? "before" : "after";
+        renderStage();
+      }, 600);
+    }
+  };
+
+  $("btnClearPins").onclick = () => {
+    STATE.pinsByKey[currentKey()] = [];
+    STATE.focusedPinId = null;
+    renderAll();
+  };
+
+  async function copyToClipboard(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      // fallback for file:// restrictions
+    }
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "-9999px";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  let copyTimer = null;
+  $("btnCopyPrompt").onclick = async () => {
+    const ok = await copyToClipboard(buildFixPrompt());
+    const btn = $("btnCopyPrompt");
+    btn.textContent = ok ? "Copied ✓" : "Select & Copy";
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => { btn.textContent = "Copy Fix Prompt"; }, 2000);
+  };
+
+  // Global keyboard shortcuts (ignoring inputs/textareas)
+  window.addEventListener("keydown", (e) => {
+    const el = document.activeElement;
+    const tag = el ? el.tagName : "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || (el && el.isContentEditable)) return;
+
+    if (e.code === "Space") {
+      e.preventDefault();
+      if (STATE.mode !== "blink") {
+        setMode("blink");
+      }
+      STATE.blinkSide = STATE.blinkSide === "after" ? "before" : "after";
+      renderStage();
+    } else if (e.key === "1") {
+      setMode("side");
+    } else if (e.key === "2") {
+      setMode("slider");
+    } else if (e.key === "3") {
+      setMode("blink");
+    } else if (e.key === "4") {
+      setMode("heatmap");
+    } else if (STATE.mode === "slider" && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      e.preventDefault();
+      const step = e.shiftKey ? 10 : 2;
+      updateSliderPosition(STATE.sliderPct + (e.key === "ArrowRight" ? step : -step));
+    }
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

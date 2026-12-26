@@ -1,0 +1,19 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# Dependencies & Caches
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+
+# Temporary logs & generated visual diff reports
+*.log
+*.tmp
+visual-diff-*.html
+!demo/visual-diff-demo.html
