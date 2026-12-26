@@ -93,6 +93,13 @@ if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   exit 1
 fi
 
+if [[ -n "$BASE_REF" ]]; then
+  if ! git rev-parse --verify "${BASE_REF}^{commit}" >/dev/null 2>&1; then
+    echo "Error: invalid git ref for --base: '${BASE_REF}'" >&2
+    exit 1
+  fi
+fi
+
 is_excluded_path() {
   local filepath="$1"
   local base
@@ -131,26 +138,38 @@ DIFF_ARGS=()
 STAT_ARGS=()
 if [[ "$STAGED_ONLY" -eq 1 ]]; then
   if [[ -n "$BASE_REF" ]]; then
-    DIFF_ARGS=(diff --cached --numstat "$BASE_REF")
+    DIFF_ARGS=(diff --cached --numstat -z "$BASE_REF")
     STAT_ARGS=(diff --cached --stat "$BASE_REF")
   elif [[ "$HAS_HEAD" -eq 1 ]]; then
-    DIFF_ARGS=(diff --cached --numstat HEAD)
+    DIFF_ARGS=(diff --cached --numstat -z HEAD)
     STAT_ARGS=(diff --cached --stat HEAD)
   else
-    DIFF_ARGS=(diff --cached --numstat "$EMPTY_TREE")
+    DIFF_ARGS=(diff --cached --numstat -z "$EMPTY_TREE")
     STAT_ARGS=(diff --cached --stat "$EMPTY_TREE")
   fi
 else
   if [[ -n "$BASE_REF" ]]; then
-    DIFF_ARGS=(diff --numstat "$BASE_REF")
+    DIFF_ARGS=(diff --numstat -z "$BASE_REF")
     STAT_ARGS=(diff --stat "$BASE_REF")
   elif [[ "$HAS_HEAD" -eq 1 ]]; then
-    DIFF_ARGS=(diff --numstat HEAD)
+    DIFF_ARGS=(diff --numstat -z HEAD)
     STAT_ARGS=(diff --stat HEAD)
   else
-    DIFF_ARGS=(diff --cached --numstat "$EMPTY_TREE")
+    DIFF_ARGS=(diff --cached --numstat -z "$EMPTY_TREE")
     STAT_ARGS=(diff --cached --stat "$EMPTY_TREE")
   fi
+fi
+
+TMP_DIFF="$(mktemp)"
+TMP_UNTRACKED="$(mktemp)"
+cleanup_tmp() {
+  rm -f "$TMP_DIFF" "$TMP_UNTRACKED"
+}
+trap cleanup_tmp EXIT
+
+if ! git -c core.quotepath=false "${DIFF_ARGS[@]}" > "$TMP_DIFF"; then
+  echo "Error: git diff failed." >&2
+  exit 1
 fi
 
 FILE_COUNT=0
@@ -159,16 +178,22 @@ EXCLUDED_COUNT=0
 CHANGED_FILES=()
 UNTRACKED_REPORT=()
 
-while IFS=$'\t' read -r added deleted filepath; do
-  [[ -z "${filepath:-}" ]] && continue
-  # Handle rename notation like "old => new" or "{a => b}/file" by checking destination name
-  check_path="$filepath"
-  if [[ "$filepath" == *" => "* ]]; then
-    # Extract target portion after " => " and strip braces
-    check_path="${filepath##* => }"
-    check_path="${check_path%\}}"
+while IFS= read -r -d '' rec; do
+  [[ -z "${rec:-}" ]] && continue
+  added="${rec%%$'\t'*}"
+  rest="${rec#*$'\t'}"
+  deleted="${rest%%$'\t'*}"
+  filepath="${rest#*$'\t'}"
+
+  # Under `git diff --numstat -z`, renames emit an empty 3rd field followed by
+  # two NUL-terminated paths: old_path and new_path.
+  if [[ -z "$filepath" ]]; then
+    IFS= read -r -d '' _old_path || break
+    IFS= read -r -d '' filepath || break
   fi
-  if is_excluded_path "$check_path"; then
+  [[ -z "${filepath:-}" ]] && continue
+
+  if is_excluded_path "$filepath"; then
     EXCLUDED_COUNT=$((EXCLUDED_COUNT + 1))
     continue
   fi
@@ -180,11 +205,15 @@ while IFS=$'\t' read -r added deleted filepath; do
   if [[ "$deleted" =~ ^[0-9]+$ ]]; then
     LINE_COUNT=$((LINE_COUNT + deleted))
   fi
-done < <(git "${DIFF_ARGS[@]}")
+done < "$TMP_DIFF"
 
 if [[ "$INCLUDE_UNTRACKED" -eq 1 ]]; then
   REPO_ROOT="$(git rev-parse --show-toplevel)"
-  while IFS= read -r ufile; do
+  if ! git -c core.quotepath=false ls-files --others --exclude-standard -z > "$TMP_UNTRACKED"; then
+    echo "Error: git ls-files failed." >&2
+    exit 1
+  fi
+  while IFS= read -r -d '' ufile; do
     [[ -z "${ufile:-}" ]] && continue
     if is_excluded_path "$ufile"; then
       EXCLUDED_COUNT=$((EXCLUDED_COUNT + 1))
@@ -207,7 +236,7 @@ if [[ "$INCLUDE_UNTRACKED" -eq 1 ]]; then
     fi
     LINE_COUNT=$((LINE_COUNT + ulines))
     UNTRACKED_REPORT+=(" ${ufile} (untracked, +${ulines} lines)")
-  done < <(git ls-files --others --exclude-standard)
+  done < "$TMP_UNTRACKED"
 fi
 
 TRIPPED=0
@@ -258,7 +287,7 @@ if [[ "$TRIPPED" -eq 1 ]]; then
   echo "================================================================"
   echo ""
   echo "git diff --stat:"
-  git "${STAT_ARGS[@]}" || true
+  git -c core.quotepath=false "${STAT_ARGS[@]}" || true
   if [[ "${#UNTRACKED_REPORT[@]:-0}" -gt 0 ]]; then
     echo ""
     echo "Untracked source files:"

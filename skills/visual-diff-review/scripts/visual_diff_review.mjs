@@ -779,9 +779,16 @@ function computePixelDiff(beforeSrc, afterSrc, cacheKey, cb) {
   imgA.src = beforeSrc; imgB.src = afterSrc;
 }
 
+function makeBadge(cls, text) {
+  const sp = document.createElement("span");
+  sp.className = "badge " + cls;
+  sp.textContent = text;
+  return sp;
+}
+
 function renderSidebar() {
   const list = $("viewList");
-  list.innerHTML = "";
+  list.textContent = "";
   let passed = 0, fixed = 0;
   DATA.views.forEach((v, i) => {
     const vd = STATE.verdicts[v.id];
@@ -790,22 +797,35 @@ function renderSidebar() {
     const notesCnt = (STATE.notes[v.id] || []).length;
     const btn = document.createElement("button");
     btn.className = "item-btn" + (i === STATE.idx ? " selected" : "");
-    const statusBadge = vd === "pass"
-      ? '<span class="badge ok">Approved</span>'
+
+    const row1 = document.createElement("div");
+    row1.className = "row1";
+    const labelSpan = document.createElement("span");
+    labelSpan.textContent = String(v.label ?? "");
+    const statusEl = vd === "pass"
+      ? makeBadge("ok", "Approved")
       : vd === "fix"
-      ? '<span class="badge danger">Needs Fix</span>'
-      : '<span class="badge neutral">Pending</span>';
+      ? makeBadge("danger", "Needs Fix")
+      : makeBadge("neutral", "Pending");
+    row1.appendChild(labelSpan);
+    row1.appendChild(statusEl);
+
     const mechIssues =
       (v.afterMeta?.overflowPx > 0 ? 1 : 0) +
       (v.afterMeta?.brokenImgs?.length || 0) +
       (v.afterMeta?.consoleErrors?.length || 0) +
       (v.afterMeta?.failedRequests?.length || 0);
-    const mechBadge = mechIssues > 0
-      ? '<span class="badge warn">Checks ' + mechIssues + ' fail</span>'
-      : '<span class="badge ok">Checks OK</span>';
-    btn.innerHTML =
-      '<div class="row1"><span>' + v.label + '</span>' + statusBadge + '</div>' +
-      '<div class="row2">' + mechBadge + (notesCnt ? '<span class="badge danger">Pins ' + notesCnt + '</span>' : '') + '</div>';
+    const row2 = document.createElement("div");
+    row2.className = "row2";
+    row2.appendChild(
+      mechIssues > 0
+        ? makeBadge("warn", "Checks " + mechIssues + " fail")
+        : makeBadge("ok", "Checks OK")
+    );
+    if (notesCnt) row2.appendChild(makeBadge("danger", "Pins " + notesCnt));
+
+    btn.appendChild(row1);
+    btn.appendChild(row2);
     btn.onclick = () => { STATE.idx = i; render(); };
     list.appendChild(btn);
   });
@@ -814,32 +834,37 @@ function renderSidebar() {
 
 function renderHealthBar(v) {
   const bar = $("healthBar");
+  bar.textContent = "";
   const m = v.afterMeta || {};
-  const chips = [];
   if (typeof m.overflowPx === "number") {
-    chips.push(m.overflowPx > 0
-      ? '<span class="badge danger">Overflow: FAIL (+' + m.overflowPx + 'px)</span>'
-      : '<span class="badge ok">Overflow: PASS (0px)</span>');
+    bar.appendChild(
+      m.overflowPx > 0
+        ? makeBadge("danger", "Overflow: FAIL (+" + m.overflowPx + "px)")
+        : makeBadge("ok", "Overflow: PASS (0px)")
+    );
   }
   if (Array.isArray(m.brokenImgs)) {
-    chips.push(m.brokenImgs.length > 0
-      ? '<span class="badge danger">Broken Assets: FAIL (' + m.brokenImgs.length + ')</span>'
-      : '<span class="badge ok">Broken Assets: PASS (0)</span>');
+    bar.appendChild(
+      m.brokenImgs.length > 0
+        ? makeBadge("danger", "Broken Assets: FAIL (" + m.brokenImgs.length + ")")
+        : makeBadge("ok", "Broken Assets: PASS (0)")
+    );
   }
   if (Array.isArray(m.consoleErrors)) {
-    chips.push(m.consoleErrors.length > 0
-      ? '<span class="badge warn">Console Errors: ' + m.consoleErrors.length + '</span>'
-      : '<span class="badge ok">Console Errors: PASS (0)</span>');
+    bar.appendChild(
+      m.consoleErrors.length > 0
+        ? makeBadge("warn", "Console Errors: " + m.consoleErrors.length)
+        : makeBadge("ok", "Console Errors: PASS (0)")
+    );
   }
   if (typeof m.blockedAnalyticsCount === "number") {
-    chips.push('<span class="badge ok">Analytics Blocked: ' + m.blockedAnalyticsCount + '</span>');
+    bar.appendChild(makeBadge("ok", "Analytics Blocked: " + m.blockedAnalyticsCount));
   }
   const cacheKey = v.id + ":" + STATE.scope;
   if (STATE.diffCache[cacheKey]) {
     const d = STATE.diffCache[cacheKey];
-    chips.push('<span class="badge neutral">Changed: ' + d.pct + '% (' + d.diffPixels.toLocaleString() + ' px)</span>');
+    bar.appendChild(makeBadge("neutral", "Changed: " + d.pct + "% (" + d.diffPixels.toLocaleString() + " px)"));
   }
-  bar.innerHTML = chips.join("");
 }
 
 function attachClickPin(el, viewId) {
@@ -1008,27 +1033,45 @@ function renderNotes() {
   const list = STATE.notes[v.id] || [];
   $("noteCount").textContent = String(list.length);
   const el = $("notesList");
+  el.textContent = "";
   if (!list.length) {
-    el.innerHTML = "No annotations yet. Click the stage to drop a pin or click Approve.";
+    el.textContent = "No annotations yet. Click the stage to drop a pin or click Approve.";
     return;
   }
-  el.innerHTML = "";
   list.forEach((n, idx) => {
     const row = document.createElement("div");
     row.className = "note-row";
     const tag = n.x != null ? "#" + (idx + 1) + " (" + n.x + "%," + n.y + "%)" : "#" + (idx + 1);
-    row.innerHTML =
-      '<strong style="font-size:12px;color:var(--danger);font-family:var(--mono)" title="' + tag + '">#' + (idx + 1) + '</strong>' +
-      '<input placeholder="Describe issue (e.g., CTA contrast too low)" value="' + (n.issue || "").replace(/"/g, "&quot;") + '" />' +
-      '<input placeholder="Expected fix (optional)" value="' + (n.expected || "").replace(/"/g, "&quot;") + '" />' +
-      '<button style="padding:4px 8px">Remove</button>';
-    const [inpIssue, inpExp] = row.querySelectorAll("input");
+
+    const num = document.createElement("strong");
+    num.style.fontSize = "12px";
+    num.style.color = "var(--danger)";
+    num.style.fontFamily = "var(--mono)";
+    num.title = tag;
+    num.textContent = "#" + (idx + 1);
+
+    const inpIssue = document.createElement("input");
+    inpIssue.placeholder = "Describe issue (e.g., CTA contrast too low)";
+    inpIssue.value = n.issue || "";
     inpIssue.oninput = () => { n.issue = inpIssue.value; refreshExportBox(); };
+
+    const inpExp = document.createElement("input");
+    inpExp.placeholder = "Expected fix (optional)";
+    inpExp.value = n.expected || "";
     inpExp.oninput = () => { n.expected = inpExp.value; refreshExportBox(); };
-    row.querySelector("button").onclick = () => {
+
+    const btnDel = document.createElement("button");
+    btnDel.style.padding = "4px 8px";
+    btnDel.textContent = "Remove";
+    btnDel.onclick = () => {
       list.splice(idx, 1);
       render();
     };
+
+    row.appendChild(num);
+    row.appendChild(inpIssue);
+    row.appendChild(inpExp);
+    row.appendChild(btnDel);
     el.appendChild(row);
   });
 }
